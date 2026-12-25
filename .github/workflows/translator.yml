@@ -67,8 +67,8 @@ jobs:
                   applicationId = "com.example.voicetranslator"
                   minSdk = 24
                   targetSdk = 34
-                  versionCode = 6
-                  versionName = "1.5"
+                  versionCode = 7
+                  versionName = "1.6"
               }
 
               buildFeatures {
@@ -178,6 +178,15 @@ jobs:
 
           private const val DEFAULT_GEMINI_MODEL = "gemini-3.1-flash"
 
+          private val presetGeminiModels = listOf(
+              "gemini-3.1-flash",
+              "gemini-3.1-pro",
+              "gemini-3.5-flash",
+              "gemini-3.5-pro",
+              "gemini-3.8-flash",
+              "gemini-3.8-pro"
+          )
+
           data class AppLanguage(
               val flag: String,
               val name: String,
@@ -261,7 +270,7 @@ jobs:
                       Result.failure(Exception("HTTP $responseCode"))
                   }
               } catch (e: Exception) {
-                  Result.failure(e)
+                  Result.failure(Exception(e.message ?: "Error"))
               }
           }
 
@@ -430,8 +439,9 @@ jobs:
                               translatedText = result
                               statusMessage = "แปลด้วย $activeModel (${sourceLang.name} → ${targetLang.name})"
                               onSpeak(result, targetLang.ttsLocale)
-                          }.onFailure {
-                              translateWithMlKit(text, "Gemini ไม่ตอบสนอง")
+                          }.onFailure { err ->
+                              val shortErr = err.message?.take(28) ?: "Error"
+                              translateWithMlKit(text, "Gemini ($shortErr)")
                           }
                       }
                   } else {
@@ -507,6 +517,7 @@ jobs:
                   var keyInput by remember(showSettingsDialog) { mutableStateOf(savedApiKey) }
                   var modelInput by remember(showSettingsDialog) { mutableStateOf(savedModel) }
                   var showKey by remember { mutableStateOf(false) }
+                  var modelMenuExpanded by remember { mutableStateOf(false) }
 
                   AlertDialog(
                       onDismissRequest = { showSettingsDialog = false },
@@ -516,7 +527,7 @@ jobs:
                       text = {
                           Column {
                               Text(
-                                  "ใส่คีย์จาก Google AI Studio และเลือกชื่อรุ่นโมเดล (3.1 ขึ้นไป) หากเว้นว่างหรือไม่มีเน็ตแอปจะใช้ ML Kit แปลแบบออฟไลน์ให้อัตโนมัติ",
+                                  "ใส่ API Key และเลือกโมเดลรุ่น 3.1 / 3.5 / 3.8 (หากไม่มีเน็ตแอปจะสลับไปใช้ ML Kit อัตโนมัติ)",
                                   fontSize = 13.sp,
                                   color = Color(0xFF475569)
                               )
@@ -538,14 +549,38 @@ jobs:
                                   modifier = Modifier.fillMaxWidth()
                               )
                               Spacer(modifier = Modifier.height(10.dp))
-                              OutlinedTextField(
-                                  value = modelInput,
-                                  onValueChange = { modelInput = it },
-                                  label = { Text("Model Name") },
-                                  placeholder = { Text(DEFAULT_GEMINI_MODEL) },
-                                  singleLine = true,
-                                  modifier = Modifier.fillMaxWidth()
-                              )
+                              Box(modifier = Modifier.fillMaxWidth()) {
+                                  OutlinedTextField(
+                                      value = modelInput,
+                                      onValueChange = { modelInput = it },
+                                      label = { Text("Model Name") },
+                                      placeholder = { Text(DEFAULT_GEMINI_MODEL) },
+                                      singleLine = true,
+                                      trailingIcon = {
+                                          IconButton(onClick = { modelMenuExpanded = true }) {
+                                              Icon(
+                                                  imageVector = Icons.Default.ArrowDropDown,
+                                                  contentDescription = "เลือกโมเดล"
+                                              )
+                                          }
+                                      },
+                                      modifier = Modifier.fillMaxWidth()
+                                  )
+                                  DropdownMenu(
+                                      expanded = modelMenuExpanded,
+                                      onDismissRequest = { modelMenuExpanded = false }
+                                  ) {
+                                      presetGeminiModels.forEach { preset ->
+                                          DropdownMenuItem(
+                                              text = { Text(preset) },
+                                              onClick = {
+                                                  modelInput = preset
+                                                  modelMenuExpanded = false
+                                              }
+                                          )
+                                      }
+                                  }
+                              }
                           }
                       },
                       confirmButton = {
