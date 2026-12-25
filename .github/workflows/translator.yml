@@ -67,8 +67,8 @@ jobs:
                   applicationId = "com.example.voicetranslator"
                   minSdk = 24
                   targetSdk = 34
-                  versionCode = 4
-                  versionName = "1.3"
+                  versionCode = 5
+                  versionName = "1.4"
               }
 
               buildFeatures {
@@ -137,20 +137,22 @@ jobs:
           import androidx.activity.compose.rememberLauncherForActivityResult
           import androidx.activity.compose.setContent
           import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.compose.foundation.background
           import androidx.compose.foundation.clickable
           import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.shape.CircleShape
           import androidx.compose.foundation.shape.RoundedCornerShape
           import androidx.compose.material.icons.Icons
-          import androidx.compose.material.icons.filled.ArrowDropDown
-          import androidx.compose.material.icons.filled.Mic
-          import androidx.compose.material.icons.filled.SwapHoriz
-          import androidx.compose.material.icons.filled.VolumeUp
+          import androidx.compose.material.icons.filled.*
           import androidx.compose.material3.*
           import androidx.compose.runtime.*
           import androidx.compose.ui.Alignment
           import androidx.compose.ui.Modifier
+          import androidx.compose.ui.draw.shadow
           import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.platform.LocalClipboardManager
           import androidx.compose.ui.platform.LocalContext
+          import androidx.compose.ui.text.AnnotatedString
           import androidx.compose.ui.text.font.FontWeight
           import androidx.compose.ui.unit.dp
           import androidx.compose.ui.unit.sp
@@ -162,6 +164,7 @@ jobs:
           import java.util.*
 
           data class AppLanguage(
+              val flag: String,
               val name: String,
               val mlKitCode: String,
               val speechCode: String,
@@ -169,15 +172,26 @@ jobs:
           )
 
           val supportedLanguages = listOf(
-              AppLanguage("ไทย", TranslateLanguage.THAI, "th-TH", Locale("th", "TH")),
-              AppLanguage("อังกฤษ", TranslateLanguage.ENGLISH, "en-US", Locale.US),
-              AppLanguage("จีน", TranslateLanguage.CHINESE, "zh-CN", Locale.SIMPLIFIED_CHINESE),
-              AppLanguage("ญี่ปุ่น", TranslateLanguage.JAPANESE, "ja-JP", Locale.JAPAN),
-              AppLanguage("เกาหลี", TranslateLanguage.KOREAN, "ko-KR", Locale.KOREA),
-              AppLanguage("เยอรมัน", TranslateLanguage.GERMAN, "de-DE", Locale.GERMANY),
-              AppLanguage("สเปน", TranslateLanguage.SPANISH, "es-ES", Locale("es", "ES")),
-              AppLanguage("โปรตุเกส", TranslateLanguage.PORTUGUESE, "pt-BR", Locale("pt", "BR")),
-              AppLanguage("ฝรั่งเศส", TranslateLanguage.FRENCH, "fr-FR", Locale.FRANCE)
+              AppLanguage("🇹🇭", "ไทย", TranslateLanguage.THAI, "th-TH", Locale("th", "TH")),
+              AppLanguage("🇺🇸", "อังกฤษ", TranslateLanguage.ENGLISH, "en-US", Locale.US),
+              AppLanguage("🇨🇳", "จีน", TranslateLanguage.CHINESE, "zh-CN", Locale.SIMPLIFIED_CHINESE),
+              AppLanguage("🇯🇵", "ญี่ปุ่น", TranslateLanguage.JAPANESE, "ja-JP", Locale.JAPAN),
+              AppLanguage("🇰🇷", "เกาหลี", TranslateLanguage.KOREAN, "ko-KR", Locale.KOREA),
+              AppLanguage("🇩🇪", "เยอรมัน", TranslateLanguage.GERMAN, "de-DE", Locale.GERMANY),
+              AppLanguage("🇪🇸", "สเปน", TranslateLanguage.SPANISH, "es-ES", Locale("es", "ES")),
+              AppLanguage("🇵🇹", "โปรตุเกส", TranslateLanguage.PORTUGUESE, "pt-BR", Locale("pt", "BR")),
+              AppLanguage("🇫🇷", "ฝรั่งเศส", TranslateLanguage.FRENCH, "fr-FR", Locale.FRANCE)
+          )
+
+          private val AppColorScheme = lightColorScheme(
+              primary = Color(0xFF2563EB),
+              onPrimary = Color.White,
+              primaryContainer = Color(0xFFDBEAFE),
+              onPrimaryContainer = Color(0xFF1E3A8A),
+              secondary = Color(0xFF0EA5E9),
+              background = Color(0xFFF1F5F9),
+              surface = Color.White,
+              onSurface = Color(0xFF0F172A)
           )
 
           class MainActivity : ComponentActivity() {
@@ -193,7 +207,7 @@ jobs:
                   }
 
                   setContent {
-                      MaterialTheme {
+                      MaterialTheme(colorScheme = AppColorScheme) {
                           Surface(
                               modifier = Modifier.fillMaxSize(),
                               color = MaterialTheme.colorScheme.background
@@ -228,25 +242,31 @@ jobs:
           @Composable
           fun LanguageSelector(
               selectedLanguage: AppLanguage,
-              onLanguageSelected: (AppLanguage) -> Unit
+              onLanguageSelected: (AppLanguage) -> Unit,
+              modifier: Modifier = Modifier
           ) {
               var expanded by remember { mutableStateOf(false) }
 
-              Box {
+              Box(modifier = modifier, contentAlignment = Alignment.Center) {
                   Row(
                       modifier = Modifier
                           .clickable { expanded = true }
-                          .padding(horizontal = 12.dp, vertical = 8.dp),
-                      verticalAlignment = Alignment.CenterVertically
+                          .padding(horizontal = 8.dp, vertical = 10.dp),
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.Center
                   ) {
+                      Text(text = selectedLanguage.flag, fontSize = 18.sp)
+                      Spacer(modifier = Modifier.width(6.dp))
                       Text(
                           text = selectedLanguage.name,
-                          fontSize = 17.sp,
-                          fontWeight = FontWeight.Medium
+                          fontSize = 16.sp,
+                          fontWeight = FontWeight.SemiBold,
+                          color = MaterialTheme.colorScheme.onSurface
                       )
                       Icon(
                           imageVector = Icons.Default.ArrowDropDown,
-                          contentDescription = "เลือกภาษา"
+                          contentDescription = "เลือกภาษา",
+                          tint = Color(0xFF64748B)
                       )
                   }
                   DropdownMenu(
@@ -255,7 +275,13 @@ jobs:
                   ) {
                       supportedLanguages.forEach { lang ->
                           DropdownMenuItem(
-                              text = { Text(lang.name, fontSize = 16.sp) },
+                              text = {
+                                  Row(verticalAlignment = Alignment.CenterVertically) {
+                                      Text(lang.flag, fontSize = 18.sp)
+                                      Spacer(modifier = Modifier.width(8.dp))
+                                      Text(lang.name, fontSize = 16.sp)
+                                  }
+                              },
                               onClick = {
                                   onLanguageSelected(lang)
                                   expanded = false
@@ -269,17 +295,18 @@ jobs:
           @Composable
           fun TranslatorScreen(onSpeak: (String, Locale) -> Unit) {
               val context = LocalContext.current
+              val clipboardManager = LocalClipboardManager.current
 
               var sourceText by remember { mutableStateOf("") }
               var translatedText by remember { mutableStateOf("") }
-              var sourceLang by remember { mutableStateOf(supportedLanguages[0]) } // ไทย
-              var targetLang by remember { mutableStateOf(supportedLanguages[1]) } // อังกฤษ
+              var sourceLang by remember { mutableStateOf(supportedLanguages[0]) }
+              var targetLang by remember { mutableStateOf(supportedLanguages[1]) }
               var isListening by remember { mutableStateOf(false) }
-              var statusMessage by remember { mutableStateOf("พร้อมใช้งาน") }
+              var statusMessage by remember { mutableStateOf("แตะไมโครโฟนเพื่อเริ่มพูด") }
 
               fun translateNow(text: String) {
                   if (text.isBlank()) return
-                  statusMessage = "กำลังโหลดโมเดลภาษา / แปล..."
+                  statusMessage = "กำลังแปลภาษา..."
 
                   val options = TranslatorOptions.Builder()
                       .setSourceLanguage(sourceLang.mlKitCode)
@@ -311,7 +338,7 @@ jobs:
                   val listener = object : RecognitionListener {
                       override fun onReadyForSpeech(params: Bundle?) {
                           isListening = true
-                          statusMessage = "กำลังฟัง (${sourceLang.name})..."
+                          statusMessage = "กำลังฟังเสียง (${sourceLang.name})..."
                       }
                       override fun onBeginningOfSpeech() {}
                       override fun onRmsChanged(rmsdB: Float) {}
@@ -371,91 +398,200 @@ jobs:
               Column(
                   modifier = Modifier
                       .fillMaxSize()
-                      .padding(20.dp),
+                      .padding(horizontal = 16.dp, vertical = 20.dp),
                   horizontalAlignment = Alignment.CenterHorizontally
               ) {
-                  Text(
-                      text = "แปลภาษาเรียลไทม์",
-                      fontSize = 24.sp,
-                      fontWeight = FontWeight.Bold,
-                      modifier = Modifier.padding(top = 16.dp, bottom = 16.dp)
-                  )
+                  // ส่วนหัว (Header)
+                  Row(
+                      modifier = Modifier
+                          .fillMaxWidth()
+                          .padding(top = 8.dp, bottom = 16.dp),
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.Center
+                  ) {
+                      Icon(
+                          imageVector = Icons.Default.Translate,
+                          contentDescription = null,
+                          tint = MaterialTheme.colorScheme.primary,
+                          modifier = Modifier.size(28.dp)
+                      )
+                      Spacer(modifier = Modifier.width(8.dp))
+                      Text(
+                          text = "Voice Translator",
+                          fontSize = 22.sp,
+                          fontWeight = FontWeight.Bold,
+                          color = MaterialTheme.colorScheme.onSurface
+                      )
+                  }
 
-                  // แถบเลือกภาษา 9 ภาษา + ปุ่มสลับ
-                  Card(
-                      modifier = Modifier.fillMaxWidth(),
-                      shape = RoundedCornerShape(16.dp)
+                  // แถบเลือกภาษา (Language Bar)
+                  Surface(
+                      modifier = Modifier
+                          .fillMaxWidth()
+                          .shadow(2.dp, RoundedCornerShape(20.dp)),
+                      shape = RoundedCornerShape(20.dp),
+                      color = Color.White
                   ) {
                       Row(
                           modifier = Modifier
                               .fillMaxWidth()
-                              .padding(horizontal = 8.dp, vertical = 6.dp),
-                          horizontalArrangement = Arrangement.SpaceEvenly,
+                              .padding(horizontal = 4.dp, vertical = 4.dp),
                           verticalAlignment = Alignment.CenterVertically
                       ) {
                           LanguageSelector(
                               selectedLanguage = sourceLang,
-                              onLanguageSelected = { sourceLang = it }
+                              onLanguageSelected = { sourceLang = it },
+                              modifier = Modifier.weight(1f)
                           )
-                          IconButton(onClick = {
-                              val temp = sourceLang
-                              sourceLang = targetLang
-                              targetLang = temp
-                          }) {
-                              Icon(Icons.Default.SwapHoriz, contentDescription = "สลับภาษา")
+                          FilledTonalIconButton(
+                              onClick = {
+                                  val temp = sourceLang
+                                  sourceLang = targetLang
+                                  targetLang = temp
+                              },
+                              colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                  containerColor = MaterialTheme.colorScheme.primaryContainer
+                              )
+                          ) {
+                              Icon(
+                                  Icons.Default.SwapHoriz,
+                                  contentDescription = "สลับภาษา",
+                                  tint = MaterialTheme.colorScheme.primary
+                              )
                           }
                           LanguageSelector(
                               selectedLanguage = targetLang,
-                              onLanguageSelected = { targetLang = it }
+                              onLanguageSelected = { targetLang = it },
+                              modifier = Modifier.weight(1f)
                           )
                       }
                   }
 
-                  Spacer(modifier = Modifier.height(20.dp))
+                  Spacer(modifier = Modifier.height(16.dp))
 
-                  OutlinedTextField(
-                      value = sourceText,
-                      onValueChange = { sourceText = it },
-                      label = { Text("ข้อความ (${sourceLang.name})") },
+                  // กล่องข้อความต้นฉบับ
+                  Surface(
                       modifier = Modifier
                           .fillMaxWidth()
-                          .height(140.dp)
-                  )
-
-                  Spacer(modifier = Modifier.height(12.dp))
-
-                  Button(
-                      onClick = { translateNow(sourceText) },
-                      modifier = Modifier.fillMaxWidth()
+                          .shadow(2.dp, RoundedCornerShape(24.dp)),
+                      shape = RoundedCornerShape(24.dp),
+                      color = Color.White
                   ) {
-                      Text("แปลและอ่านออกเสียง")
+                      Column(modifier = Modifier.padding(16.dp)) {
+                          Row(
+                              modifier = Modifier.fillMaxWidth(),
+                              horizontalArrangement = Arrangement.SpaceBetween,
+                              verticalAlignment = Alignment.CenterVertically
+                          ) {
+                              Text(
+                                  text = "${sourceLang.flag} ${sourceLang.name}",
+                                  fontSize = 14.sp,
+                                  fontWeight = FontWeight.Medium,
+                                  color = Color(0xFF64748B)
+                              )
+                              if (sourceText.isNotEmpty()) {
+                                  IconButton(
+                                      onClick = {
+                                          sourceText = ""
+                                          translatedText = ""
+                                          statusMessage = "แตะไมโครโฟนเพื่อเริ่มพูด"
+                                      },
+                                      modifier = Modifier.size(28.dp)
+                                  ) {
+                                      Icon(
+                                          Icons.Default.Close,
+                                          contentDescription = "ล้างข้อความ",
+                                          tint = Color(0xFF94A3B8)
+                                      )
+                                  }
+                              }
+                          }
+                          TextField(
+                              value = sourceText,
+                              onValueChange = { sourceText = it },
+                              placeholder = { Text("พิมพ์หรือกดไมค์เพื่อพูด...", color = Color(0xFF94A3B8)) },
+                              modifier = Modifier
+                                  .fillMaxWidth()
+                                  .height(110.dp),
+                              colors = TextFieldDefaults.colors(
+                                  focusedContainerColor = Color.Transparent,
+                                  unfocusedContainerColor = Color.Transparent,
+                                  focusedIndicatorColor = Color.Transparent,
+                                  unfocusedIndicatorColor = Color.Transparent
+                              )
+                          )
+                          Row(
+                              modifier = Modifier.fillMaxWidth(),
+                              horizontalArrangement = Arrangement.End
+                          ) {
+                              Button(
+                                  onClick = { translateNow(sourceText) },
+                                  shape = RoundedCornerShape(14.dp),
+                                  contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
+                              ) {
+                                  Text("แปลภาษา", fontWeight = FontWeight.SemiBold)
+                              }
+                          }
+                      }
                   }
 
-                  Spacer(modifier = Modifier.height(20.dp))
+                  Spacer(modifier = Modifier.height(16.dp))
 
-                  Card(
+                  // กล่องคำแปล
+                  Surface(
                       modifier = Modifier
                           .fillMaxWidth()
-                          .height(150.dp),
-                      colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-                      shape = RoundedCornerShape(16.dp)
+                          .shadow(2.dp, RoundedCornerShape(24.dp)),
+                      shape = RoundedCornerShape(24.dp),
+                      color = MaterialTheme.colorScheme.primaryContainer
                   ) {
-                      Box(
+                      Column(
                           modifier = Modifier
-                              .fillMaxSize()
-                              .padding(16.dp)
+                              .fillMaxWidth()
+                              .heightIn(min = 160.dp)
+                              .padding(16.dp),
+                          verticalArrangement = Arrangement.SpaceBetween
                       ) {
-                          Text(
-                              text = translatedText.ifEmpty { "คำแปล (${targetLang.name}) จะแสดงที่นี่..." },
-                              fontSize = 18.sp,
-                              modifier = Modifier.align(Alignment.TopStart)
-                          )
+                          Column {
+                              Text(
+                                  text = "${targetLang.flag} ${targetLang.name}",
+                                  fontSize = 14.sp,
+                                  fontWeight = FontWeight.Medium,
+                                  color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                              )
+                              Spacer(modifier = Modifier.height(8.dp))
+                              Text(
+                                  text = translatedText.ifEmpty { "คำแปลจะแสดงที่นี่..." },
+                                  fontSize = 19.sp,
+                                  fontWeight = FontWeight.Medium,
+                                  color = if (translatedText.isEmpty())
+                                      MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.4f)
+                                  else
+                                      MaterialTheme.colorScheme.onPrimaryContainer
+                              )
+                          }
                           if (translatedText.isNotEmpty()) {
-                              IconButton(
-                                  onClick = { onSpeak(translatedText, targetLang.ttsLocale) },
-                                  modifier = Modifier.align(Alignment.BottomEnd)
+                              Row(
+                                  modifier = Modifier.fillMaxWidth(),
+                                  horizontalArrangement = Arrangement.End
                               ) {
-                                  Icon(Icons.Default.VolumeUp, contentDescription = "ฟังอีกครั้ง")
+                                  IconButton(onClick = {
+                                      clipboardManager.setText(AnnotatedString(translatedText))
+                                      Toast.makeText(context, "คัดลอกคำแปลแล้ว", Toast.LENGTH_SHORT).show()
+                                  }) {
+                                      Icon(
+                                          Icons.Default.ContentCopy,
+                                          contentDescription = "คัดลอก",
+                                          tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                      )
+                                  }
+                                  IconButton(onClick = { onSpeak(translatedText, targetLang.ttsLocale) }) {
+                                      Icon(
+                                          Icons.Default.VolumeUp,
+                                          contentDescription = "ฟังอีกครั้ง",
+                                          tint = MaterialTheme.colorScheme.primary
+                                      )
+                                  }
                               }
                           }
                       }
@@ -463,23 +599,35 @@ jobs:
 
                   Spacer(modifier = Modifier.weight(1f))
 
-                  Text(text = statusMessage, color = Color.Gray, fontSize = 14.sp)
-                  Spacer(modifier = Modifier.height(12.dp))
+                  // สถานะ + ปุ่มไมค์
+                  Text(
+                      text = statusMessage,
+                      color = if (isListening) Color(0xFFDC2626) else Color(0xFF64748B),
+                      fontSize = 14.sp,
+                      fontWeight = if (isListening) FontWeight.SemiBold else FontWeight.Normal
+                  )
+                  Spacer(modifier = Modifier.height(14.dp))
 
-                  FloatingActionButton(
-                      onClick = { startListening() },
-                      containerColor = if (isListening) Color.Red else MaterialTheme.colorScheme.primary,
-                      modifier = Modifier.size(72.dp)
+                  Box(
+                      modifier = Modifier
+                          .size(80.dp)
+                          .shadow(8.dp, CircleShape)
+                          .background(
+                              color = if (isListening) Color(0xFFEF4444) else MaterialTheme.colorScheme.primary,
+                              shape = CircleShape
+                          )
+                          .clickable { startListening() },
+                      contentAlignment = Alignment.Center
                   ) {
                       Icon(
-                          Icons.Default.Mic,
+                          imageVector = Icons.Default.Mic,
                           contentDescription = "พูด",
                           tint = Color.White,
-                          modifier = Modifier.size(36.dp)
+                          modifier = Modifier.size(38.dp)
                       )
                   }
 
-                  Spacer(modifier = Modifier.height(24.dp))
+                  Spacer(modifier = Modifier.height(16.dp))
               }
           }
           EOF
