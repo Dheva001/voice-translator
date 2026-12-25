@@ -8,6 +8,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Generate Android Project Files
         run: |
@@ -66,8 +67,8 @@ jobs:
                   applicationId = "com.example.voicetranslator"
                   minSdk = 24
                   targetSdk = 34
-                  versionCode = 1
-                  versionName = "1.0"
+                  versionCode = 4
+                  versionName = "1.3"
               }
 
               buildFeatures {
@@ -136,9 +137,11 @@ jobs:
           import androidx.activity.compose.rememberLauncherForActivityResult
           import androidx.activity.compose.setContent
           import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.compose.foundation.clickable
           import androidx.compose.foundation.layout.*
           import androidx.compose.foundation.shape.RoundedCornerShape
           import androidx.compose.material.icons.Icons
+          import androidx.compose.material.icons.filled.ArrowDropDown
           import androidx.compose.material.icons.filled.Mic
           import androidx.compose.material.icons.filled.SwapHoriz
           import androidx.compose.material.icons.filled.VolumeUp
@@ -157,6 +160,25 @@ jobs:
           import com.google.mlkit.nl.translate.Translation
           import com.google.mlkit.nl.translate.TranslatorOptions
           import java.util.*
+
+          data class AppLanguage(
+              val name: String,
+              val mlKitCode: String,
+              val speechCode: String,
+              val ttsLocale: Locale
+          )
+
+          val supportedLanguages = listOf(
+              AppLanguage("ไทย", TranslateLanguage.THAI, "th-TH", Locale("th", "TH")),
+              AppLanguage("อังกฤษ", TranslateLanguage.ENGLISH, "en-US", Locale.US),
+              AppLanguage("จีน", TranslateLanguage.CHINESE, "zh-CN", Locale.SIMPLIFIED_CHINESE),
+              AppLanguage("ญี่ปุ่น", TranslateLanguage.JAPANESE, "ja-JP", Locale.JAPAN),
+              AppLanguage("เกาหลี", TranslateLanguage.KOREAN, "ko-KR", Locale.KOREA),
+              AppLanguage("เยอรมัน", TranslateLanguage.GERMAN, "de-DE", Locale.GERMANY),
+              AppLanguage("สเปน", TranslateLanguage.SPANISH, "es-ES", Locale("es", "ES")),
+              AppLanguage("โปรตุเกส", TranslateLanguage.PORTUGUESE, "pt-BR", Locale("pt", "BR")),
+              AppLanguage("ฝรั่งเศส", TranslateLanguage.FRENCH, "fr-FR", Locale.FRANCE)
+          )
 
           class MainActivity : ComponentActivity() {
               private lateinit var tts: TextToSpeech
@@ -177,13 +199,15 @@ jobs:
                               color = MaterialTheme.colorScheme.background
                           ) {
                               TranslatorScreen(
-                                  onSpeak = { text, langCode ->
-                                      val locale = if (langCode == TranslateLanguage.THAI) {
-                                          Locale("th", "TH")
-                                      } else {
-                                          Locale.US
+                                  onSpeak = { text, locale ->
+                                      val result = tts.setLanguage(locale)
+                                      if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                                          Toast.makeText(
+                                              this,
+                                              "เครื่องยังไม่มีเสียงภาษานี้ (โหลดเพิ่มได้ในตั้งค่า Text-to-Speech)",
+                                              Toast.LENGTH_SHORT
+                                          ).show()
                                       }
-                                      tts.language = locale
                                       tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, null)
                                   }
                               )
@@ -202,26 +226,64 @@ jobs:
           }
 
           @Composable
-          fun TranslatorScreen(onSpeak: (String, String) -> Unit) {
+          fun LanguageSelector(
+              selectedLanguage: AppLanguage,
+              onLanguageSelected: (AppLanguage) -> Unit
+          ) {
+              var expanded by remember { mutableStateOf(false) }
+
+              Box {
+                  Row(
+                      modifier = Modifier
+                          .clickable { expanded = true }
+                          .padding(horizontal = 12.dp, vertical = 8.dp),
+                      verticalAlignment = Alignment.CenterVertically
+                  ) {
+                      Text(
+                          text = selectedLanguage.name,
+                          fontSize = 17.sp,
+                          fontWeight = FontWeight.Medium
+                      )
+                      Icon(
+                          imageVector = Icons.Default.ArrowDropDown,
+                          contentDescription = "เลือกภาษา"
+                      )
+                  }
+                  DropdownMenu(
+                      expanded = expanded,
+                      onDismissRequest = { expanded = false }
+                  ) {
+                      supportedLanguages.forEach { lang ->
+                          DropdownMenuItem(
+                              text = { Text(lang.name, fontSize = 16.sp) },
+                              onClick = {
+                                  onLanguageSelected(lang)
+                                  expanded = false
+                              }
+                          )
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          fun TranslatorScreen(onSpeak: (String, Locale) -> Unit) {
               val context = LocalContext.current
 
               var sourceText by remember { mutableStateOf("") }
               var translatedText by remember { mutableStateOf("") }
-              var isThaiToEng by remember { mutableStateOf(true) }
+              var sourceLang by remember { mutableStateOf(supportedLanguages[0]) } // ไทย
+              var targetLang by remember { mutableStateOf(supportedLanguages[1]) } // อังกฤษ
               var isListening by remember { mutableStateOf(false) }
               var statusMessage by remember { mutableStateOf("พร้อมใช้งาน") }
 
-              val sourceLang = if (isThaiToEng) TranslateLanguage.THAI else TranslateLanguage.ENGLISH
-              val targetLang = if (isThaiToEng) TranslateLanguage.ENGLISH else TranslateLanguage.THAI
-              val speechLocale = if (isThaiToEng) "th-TH" else "en-US"
-
               fun translateNow(text: String) {
                   if (text.isBlank()) return
-                  statusMessage = "กำลังโหลดโมเดล / แปลภาษา..."
+                  statusMessage = "กำลังโหลดโมเดลภาษา / แปล..."
 
                   val options = TranslatorOptions.Builder()
-                      .setSourceLanguage(sourceLang)
-                      .setTargetLanguage(targetLang)
+                      .setSourceLanguage(sourceLang.mlKitCode)
+                      .setTargetLanguage(targetLang.mlKitCode)
                       .build()
                   val translator = Translation.getClient(options)
 
@@ -231,8 +293,8 @@ jobs:
                           translator.translate(text)
                               .addOnSuccessListener { result ->
                                   translatedText = result
-                                  statusMessage = "แปลเสร็จสิ้น"
-                                  onSpeak(result, targetLang)
+                                  statusMessage = "แปลเสร็จสิ้น (${sourceLang.name} → ${targetLang.name})"
+                                  onSpeak(result, targetLang.ttsLocale)
                               }
                               .addOnFailureListener {
                                   statusMessage = "เกิดข้อผิดพลาดในการแปล"
@@ -249,7 +311,7 @@ jobs:
                   val listener = object : RecognitionListener {
                       override fun onReadyForSpeech(params: Bundle?) {
                           isListening = true
-                          statusMessage = "กำลังฟัง..."
+                          statusMessage = "กำลังฟัง (${sourceLang.name})..."
                       }
                       override fun onBeginningOfSpeech() {}
                       override fun onRmsChanged(rmsdB: Float) {}
@@ -300,7 +362,7 @@ jobs:
 
                   val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                       putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                      putExtra(RecognizerIntent.EXTRA_LANGUAGE, speechLocale)
+                      putExtra(RecognizerIntent.EXTRA_LANGUAGE, sourceLang.speechCode)
                       putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                   }
                   speechRecognizer.startListening(intent)
@@ -319,6 +381,7 @@ jobs:
                       modifier = Modifier.padding(top = 16.dp, bottom = 16.dp)
                   )
 
+                  // แถบเลือกภาษา 9 ภาษา + ปุ่มสลับ
                   Card(
                       modifier = Modifier.fillMaxWidth(),
                       shape = RoundedCornerShape(16.dp)
@@ -326,22 +389,24 @@ jobs:
                       Row(
                           modifier = Modifier
                               .fillMaxWidth()
-                              .padding(12.dp),
+                              .padding(horizontal = 8.dp, vertical = 6.dp),
                           horizontalArrangement = Arrangement.SpaceEvenly,
                           verticalAlignment = Alignment.CenterVertically
                       ) {
-                          Text(
-                              text = if (isThaiToEng) "ภาษาไทย" else "English",
-                              fontSize = 18.sp,
-                              fontWeight = FontWeight.Medium
+                          LanguageSelector(
+                              selectedLanguage = sourceLang,
+                              onLanguageSelected = { sourceLang = it }
                           )
-                          IconButton(onClick = { isThaiToEng = !isThaiToEng }) {
+                          IconButton(onClick = {
+                              val temp = sourceLang
+                              sourceLang = targetLang
+                              targetLang = temp
+                          }) {
                               Icon(Icons.Default.SwapHoriz, contentDescription = "สลับภาษา")
                           }
-                          Text(
-                              text = if (isThaiToEng) "English" else "ภาษาไทย",
-                              fontSize = 18.sp,
-                              fontWeight = FontWeight.Medium
+                          LanguageSelector(
+                              selectedLanguage = targetLang,
+                              onLanguageSelected = { targetLang = it }
                           )
                       }
                   }
@@ -351,7 +416,7 @@ jobs:
                   OutlinedTextField(
                       value = sourceText,
                       onValueChange = { sourceText = it },
-                      label = { Text(if (isThaiToEng) "ข้อความภาษาไทย" else "English Text") },
+                      label = { Text("ข้อความ (${sourceLang.name})") },
                       modifier = Modifier
                           .fillMaxWidth()
                           .height(140.dp)
@@ -381,13 +446,13 @@ jobs:
                               .padding(16.dp)
                       ) {
                           Text(
-                              text = translatedText.ifEmpty { "คำแปลจะแสดงที่นี่..." },
+                              text = translatedText.ifEmpty { "คำแปล (${targetLang.name}) จะแสดงที่นี่..." },
                               fontSize = 18.sp,
                               modifier = Modifier.align(Alignment.TopStart)
                           )
                           if (translatedText.isNotEmpty()) {
                               IconButton(
-                                  onClick = { onSpeak(translatedText, targetLang) },
+                                  onClick = { onSpeak(translatedText, targetLang.ttsLocale) },
                                   modifier = Modifier.align(Alignment.BottomEnd)
                               ) {
                                   Icon(Icons.Default.VolumeUp, contentDescription = "ฟังอีกครั้ง")
@@ -431,11 +496,10 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build Debug APK
-        run: gradle assembleDebug
+        run: gradle assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: VoiceTranslator-APK
           path: app/build/outputs/apk/debug/app-debug.apk
-
